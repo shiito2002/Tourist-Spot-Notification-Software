@@ -1,0 +1,28 @@
+{
+  "id": "tourist-spot-navi-pwa",
+  "name": "観光スポットナビ",
+  "short_name": "スポットナビ",
+  "description": "ドライブ中に周辺の観光スポットを自動検知し、音声で解説するアプリ",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0e1a",
+  "theme_color": "#0a0e1a",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["travel", "navigation"]
+}

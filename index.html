@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="ドライブ中に周辺の観光スポットを自動検知し、音声で解説するアプリ">
+  <meta name="theme-color" content="#0a0e1a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="スポットナビ">
+
+  <title>観光スポットナビ</title>
+
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Apple Touch Icon -->
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+  <!-- Leaflet CSS (Map library) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- App CSS -->
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+  <div id="app">
+    <!-- ===== START SCREEN ===== -->
+    <div class="start-screen" id="startScreen">
+      <div class="start-icon">🚗</div>
+      <h1 class="start-title">観光スポットナビ</h1>
+      <p class="start-description">
+        ドライブ中に周辺の観光スポットを自動的に見つけ、音声で解説します。
+      </p>
+      <button class="start-btn" id="startBtn">
+        <span>▶</span>
+        <span>ナビを開始</span>
+      </button>
+      <!-- PWA Install Button (hidden by default) -->
+      <button class="install-btn hidden" id="installBtn">
+        <span>📲</span>
+        <span>アプリをインストール</span>
+      </button>
+      <div class="start-features">
+        <div class="feature-item">
+          <span class="feature-icon">📍</span>
+          <span>GPSで周辺の観光地・名所を自動検出</span>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon">🔊</span>
+          <span>Wikipediaの情報を音声で読み上げ</span>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon">🗺️</span>
+          <span>国土地理院・OSM・ダークの3種の地図</span>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon">🎚️</span>
+          <span>カテゴリや案内頻度を細かく調整可能</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== HEADER ===== -->
+    <header class="app-header" id="appHeader" style="display:none;">
+      <div class="header-left">
+        <span class="app-logo">🚗</span>
+        <h1 class="app-title">観光スポットナビ</h1>
+      </div>
+      <div class="header-right">
+        <div class="speed-badge" id="speedBadge">
+          <span>🏎️</span>
+          <span class="speed-value" id="speedValue">0</span>
+          <span>km/h</span>
+        </div>
+        <div class="status-indicator inactive" id="statusIndicator"></div>
+        <button class="btn-icon" id="settingsBtn" aria-label="設定">⚙️</button>
+      </div>
+    </header>
+
+    <!-- ===== MAP ===== -->
+    <div class="map-container" id="mapContainer" style="display:none;">
+      <div id="map"></div>
+    </div>
+
+    <!-- ===== BOTTOM PANEL ===== -->
+    <div class="bottom-panel" id="bottomPanel" style="display:none;">
+      <div class="panel-drag-handle">
+        <div class="drag-indicator"></div>
+      </div>
+
+      <!-- Idle State -->
+      <div class="idle-message" id="idleMessage">
+        <div class="idle-icon">🔍</div>
+        <div class="idle-text">周辺のスポットを探しています...</div>
+        <div class="idle-radius" id="idleRadius">
+          <span>📡</span>
+          <span>半径 <span id="radiusDisplay">5</span>km</span>
+        </div>
+      </div>
+
+      <!-- Now Playing -->
+      <div class="now-playing hidden" id="nowPlaying">
+        <div class="spot-card">
+          <div class="spot-header">
+            <div class="spot-info">
+              <div class="spot-name">
+                <span class="spot-icon" id="spotIcon">📍</span>
+                <span id="spotName">スポット名</span>
+              </div>
+              <div class="spot-meta">
+                <span class="spot-type-badge" id="spotType">観光地</span>
+                <span class="spot-distance" id="spotDistance">0.0km</span>
+              </div>
+            </div>
+            <div class="speaking-animation hidden" id="speakingAnimation">
+              <div class="speaking-bar"></div>
+              <div class="speaking-bar"></div>
+              <div class="speaking-bar"></div>
+              <div class="speaking-bar"></div>
+              <div class="speaking-bar"></div>
+            </div>
+          </div>
+          <div class="spot-description" id="spotDescription">
+            読み上げテキストがここに表示されます...
+          </div>
+          <div class="playback-controls">
+            <button class="control-btn" id="stopBtn" aria-label="停止">⏹</button>
+            <button class="control-btn primary" id="playPauseBtn" aria-label="再生/一時停止">⏸</button>
+            <button class="control-btn" id="skipBtn" aria-label="スキップ">⏭</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Queue -->
+      <div class="queue-section hidden" id="queueSection">
+        <div class="queue-title">次のスポット</div>
+        <ul class="queue-list" id="queueList">
+          <!-- 動的に追加 -->
+        </ul>
+      </div>
+    </div>
+
+    <!-- ===== SETTINGS OVERLAY ===== -->
+    <div class="settings-overlay hidden" id="settingsOverlay">
+      <div class="settings-panel">
+        <div class="settings-header">
+          <span class="settings-title">⚙️ 設定</span>
+          <button class="settings-close" id="settingsClose">✕</button>
+        </div>
+
+        <!-- 地図スタイル -->
+        <div class="setting-group">
+          <div class="setting-label">
+            <span>🗺️ 地図スタイル</span>
+          </div>
+          <div class="map-style-selector" id="mapStyleSelector">
+            <button class="map-style-btn" data-style="gsi">
+              <span class="map-style-icon">🗾</span>
+              <span>国土地理院</span>
+            </button>
+            <button class="map-style-btn" data-style="osm">
+              <span class="map-style-icon">🌍</span>
+              <span>OSM</span>
+            </button>
+            <button class="map-style-btn active" data-style="cartodb_dark">
+              <span class="map-style-icon">🌙</span>
+              <span>ダーク</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 検索半径 -->
+        <div class="setting-group">
+          <div class="setting-label">
+            <span>📡 検索半径</span>
+            <span class="setting-value" id="radiusValue">5 km</span>
+          </div>
+          <input type="range" class="setting-slider" id="radiusSlider"
+                 min="1" max="20" step="1" value="5">
+        </div>
+
+        <!-- 読み上げ速度 -->
+        <div class="setting-group">
+          <div class="setting-label">
+            <span>🔊 読み上げ速度</span>
+            <span class="setting-value" id="rateValue">1.0x</span>
+          </div>
+          <input type="range" class="setting-slider" id="rateSlider"
+                 min="0.6" max="1.5" step="0.1" value="1.0">
+        </div>
+
+        <!-- 最低速度 -->
+        <div class="setting-group">
+          <div class="setting-label">
+            <span>🏎️ 検索開始速度</span>
+            <span class="setting-value" id="minSpeedValue">10 km/h</span>
+          </div>
+          <input type="range" class="setting-slider" id="minSpeedSlider"
+                 min="0" max="30" step="5" value="10">
+        </div>
+
+        <!-- 案内間隔 -->
+        <div class="setting-group">
+          <div class="setting-label">
+            <span>⏱️ 最低案内間隔</span>
+            <span class="setting-value" id="intervalValue">2 分</span>
+          </div>
+          <input type="range" class="setting-slider" id="intervalSlider"
+                 min="1" max="10" step="1" value="2">
+        </div>
+
+        <!-- 一度に案内する最大件数 -->
+        <div class="setting-group">
+          <div class="setting-label">
+            <span>📋 一度に案内する最大件数</span>
+            <span class="setting-value" id="maxQueueValue">3 件</span>
+          </div>
+          <input type="range" class="setting-slider" id="maxQueueSlider"
+                 min="1" max="5" step="1" value="3">
+        </div>
+
+        <!-- 進行方向フィルタ -->
+        <div class="setting-group">
+          <div class="setting-label">
+            <span>🧭 進行方向のスポットを優先</span>
+            <button class="setting-toggle active" id="directionToggle"></button>
+          </div>
+        </div>
+
+        <!-- 自動再生 -->
+        <div class="setting-group">
+          <div class="setting-label">
+            <span>▶️ スポット検出時に自動再生</span>
+            <button class="setting-toggle active" id="autoPlayToggle"></button>
+          </div>
+        </div>
+
+        <!-- 重要度フィルター -->
+        <div class="setting-group">
+          <div class="setting-label">
+            <span>⭐ 有名スポットのみ案内</span>
+            <button class="setting-toggle" id="importanceToggle"></button>
+          </div>
+          <div class="setting-hint">ONにするとWikipedia記事があるスポットのみ案内します</div>
+        </div>
+
+        <!-- カテゴリフィルター -->
+        <div class="setting-group">
+          <div class="setting-label">
+            <span>📂 スポットカテゴリ</span>
+          </div>
+          <div class="category-grid" id="categoryGrid">
+            <button class="category-btn active" data-category="shrine">
+              <span class="category-icon">⛩️</span>
+              <span class="category-name">神社・寺院</span>
+            </button>
+            <button class="category-btn active" data-category="castle">
+              <span class="category-icon">🏯</span>
+              <span class="category-name">城・史跡</span>
+            </button>
+            <button class="category-btn active" data-category="mountain">
+              <span class="category-icon">⛰️</span>
+              <span class="category-name">山・自然</span>
+            </button>
+            <button class="category-btn active" data-category="water">
+              <span class="category-icon">💧</span>
+              <span class="category-name">水辺</span>
+            </button>
+            <button class="category-btn active" data-category="tourism">
+              <span class="category-icon">⭐</span>
+              <span class="category-name">観光施設</span>
+            </button>
+            <button class="category-btn active" data-category="museum">
+              <span class="category-icon">🏛️</span>
+              <span class="category-name">博物館・美術館</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 履歴クリア -->
+        <div class="setting-group">
+          <button class="danger-btn" id="clearHistoryBtn">
+            🗑️ 解説済みスポットの履歴をクリア（<span id="historyCount">0</span>件）
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Spot Discovered Notification -->
+    <div class="spot-discovered-overlay" id="spotDiscovered">
+      📍 <span id="discoveredText">新しいスポットを発見！</span>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- App JS (ES Modules) -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>
