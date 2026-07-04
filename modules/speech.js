@@ -80,16 +80,40 @@ export class SpeechPlayer {
     if (index === 0) {
       this._notify('start', { spotName: item.spotName, text: item.text, spot: item.spot });
     }
-    utterance.onend = () => {
+    
+    let isFinished = false;
+    let watchdog = null;
+
+    const onComplete = () => {
+      if (isFinished) return;
+      isFinished = true;
+      if (watchdog) clearTimeout(watchdog);
       this._speakChunks(chunks, index + 1, item);
     };
+
+    utterance.onend = () => {
+      onComplete();
+    };
+    
     utterance.onerror = (e) => {
       if (e.error !== 'interrupted' && e.error !== 'canceled') {
         console.error('音声読み上げエラー:', e.error);
       }
-      this._speakChunks(chunks, index + 1, item);
+      onComplete();
     };
+    
     this.synth.speak(utterance);
+
+    // Chrome/Androidのonendが発火しないバグ対策
+    // 読上速度も加味した想定時間（1文字約400ms / rate）+ 余裕5秒
+    const expectedMs = (chunks[index].length * 400 / this.rate) + 5000;
+    watchdog = setTimeout(() => {
+      if (!isFinished && !this.isPaused) {
+        console.warn('音声終了イベントが検知できないため、強制的に次へ進みます');
+        this.synth.cancel();
+        onComplete();
+      }
+    }, expectedMs);
   }
 
   _splitText(text, maxLen) {

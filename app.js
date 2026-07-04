@@ -67,6 +67,8 @@ class TouristNaviApp {
     this.lastAnnouncementTime = 0;
     this.pendingSpots = new Map();
     this.deferredInstallPrompt = null;
+    this.isFocussedOnSpot = false;
+    this.isAnimatingMap = false;
 
     // DOM要素キャッシュ
     this.dom = {};
@@ -407,7 +409,9 @@ class TouristNaviApp {
     if (this.map && this.currentMarker) {
       const latLng = [position.lat, position.lon];
       this.currentMarker.setLatLng(latLng);
-      this.map.panTo(latLng, { animate: true, duration: 0.5 });
+      if (!this.isFocussedOnSpot && !this.isAnimatingMap) {
+        this.map.panTo(latLng, { animate: true, duration: 0.5 });
+      }
     }
 
     // スポット検索（条件: 初回 or 速度が設定値以上 or 設定速度0）
@@ -568,10 +572,13 @@ class TouristNaviApp {
     this.dom.spotDescription.textContent = data.text;
     this.dom.speakingAnimation.classList.remove('hidden');
     this._updatePlayPauseBtn(false);
+    this.isFocussedOnSpot = true;
 
     // 地図をスポットに寄せる
     if (data.spot && this.map) {
+      this.isAnimatingMap = true;
       this.map.flyTo([data.spot.lat, data.spot.lon], 14, { duration: 1 });
+      setTimeout(() => { this.isAnimatingMap = false; }, 1200);
     }
   }
 
@@ -594,14 +601,17 @@ class TouristNaviApp {
     this.dom.nowPlaying.classList.add('hidden');
     this.dom.idleMessage.classList.remove('hidden');
     this.dom.queueSection.classList.add('hidden');
+    this.isFocussedOnSpot = false;
 
     // 地図を現在地に戻す
     if (this.gps.currentPosition && this.map) {
+      this.isAnimatingMap = true;
       this.map.flyTo(
         [this.gps.currentPosition.lat, this.gps.currentPosition.lon],
         13,
         { duration: 1 }
       );
+      setTimeout(() => { this.isAnimatingMap = false; }, 1200);
     }
   }
 
